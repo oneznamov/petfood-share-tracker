@@ -1,7 +1,7 @@
 -- Weekly import, Mondays at 07:00. Set the database and the file path before running.
-DECLARE @db sysname = N'petfood_share',
+DECLARE @db sysname = N'spirits_share',
         @file nvarchar(400) = N'/var/opt/import/week_latest.csv',
-        @job sysname = N'Petfood share: weekly import';
+        @job sysname = N'Spirits share: weekly import';
 DECLARE @command nvarchar(max) =
     N'EXEC trk.run_import @file_path = N''' + REPLACE(@file, '''', '''''') + N''';';
 

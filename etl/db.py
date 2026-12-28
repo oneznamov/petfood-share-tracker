@@ -14,13 +14,13 @@ def connect(database=None):
         port=os.environ.get("MSSQL_PORT", "1433"),
         user=os.environ.get("MSSQL_USER", "sa"),
         password=os.environ["MSSQL_PASSWORD"],
-        database=database or os.environ.get("MSSQL_DB", "petfood_share"),
+        database=database or os.environ.get("MSSQL_DB", "spirits_share"),
         autocommit=True,
     )
 
 
 def create_database():
-    name = os.environ.get("MSSQL_DB", "petfood_share")
+    name = os.environ.get("MSSQL_DB", "spirits_share")
     if not re.fullmatch(r"\w+", name):
         raise ValueError(f"Bad database name: {name}")
     with connect("master") as conn, conn.cursor() as cur:

@@ -11,11 +11,11 @@ CREATE TABLE stg.sales (
     units      varchar(30) NULL,
     value      varchar(30) NULL
 );
--- brand and category stay NULL until somebody maps a new item.
+-- supplier and category stay NULL until somebody maps a new item.
 IF OBJECT_ID('map.item') IS NULL
 CREATE TABLE map.item (
     item_code varchar(20) PRIMARY KEY,
-    brand     nvarchar(50) NULL,
+    supplier     nvarchar(100) NULL,
     category  nvarchar(50) NULL,
     added_at  datetime2(0) NOT NULL DEFAULT SYSUTCDATETIME()
 );

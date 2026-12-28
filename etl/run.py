@@ -3,16 +3,16 @@ import csv
 import os
 
 from .db import connect, create_database, run_scripts
-from .generate import DATA, WEEKS
+from .prepare import DATA, WEEKS
 
 
 def load_mapping(conn, path):
     with open(path, newline="", encoding="utf-8-sig") as f, conn.cursor() as cur:
         for r in csv.DictReader(f):
-            args = (r["brand"] or None, r["category"] or None, r["item_code"])
-            cur.execute("UPDATE map.item SET brand=%s, category=%s WHERE item_code=%s", args)
+            args = (r["supplier"] or None, r["category"] or None, r["item_code"])
+            cur.execute("UPDATE map.item SET supplier=%s, category=%s WHERE item_code=%s", args)
             if cur.rowcount == 0:
-                cur.execute("INSERT map.item (brand, category, item_code) VALUES (%s,%s,%s)", args)
+                cur.execute("INSERT map.item (supplier, category, item_code) VALUES (%s,%s,%s)", args)
 
 
 def main():
@@ -24,9 +24,9 @@ def main():
         for week in WEEKS:
             cur.execute("EXEC trk.run_import @file_path=%s", (f"{folder}/week_{week}.csv",))
         for title, sql in (
-            ("Brand share, latest week", "SELECT category, brand, share FROM trk.v_brand_share "
-             "WHERE week_start = (SELECT MAX(week_start) FROM trk.sales) ORDER BY category, share DESC"),
-            ("Unmapped items", "SELECT item_code, value FROM map.v_unmapped ORDER BY value DESC"),
+            ("Supplier share, latest week", "SELECT TOP 10 category, supplier, share FROM trk.v_supplier_share "
+             "WHERE week_start = (SELECT MAX(week_start) FROM trk.sales) ORDER BY value DESC"),
+            ("Unmapped items", "SELECT TOP 10 item_code, value FROM map.v_unmapped ORDER BY value DESC"),
         ):
             print(title)
             cur.execute(sql)

@@ -1,18 +1,18 @@
-# Share tracker: brand share in a pet store chain
+# Share tracker: supplier share in a retail chain
 
-Sector: B2C, pet food. All data is synthetic and the brands are fictional.
+Sector: B2C, spirits. Real data: weekly orders of the Hy-Vee stores in Des Moines, Iowa, 31 August to 4 October 2026.
 
-The chain sends a sales CSV every week. SQL Server loads the file, adds new items to the mapping and calculates each brand's share of its category.
+A CSV arrives every week. SQL Server loads the file, adds new items to the mapping and calculates each supplier's share of its category.
 
 ```
-CSV → BULK INSERT → stg.sales → checks → map.item → trk.sales → trk.v_brand_share
+CSV → BULK INSERT → stg.sales → checks → map.item → trk.sales → trk.v_supplier_share
               (all inside trk.run_import, started by SQL Agent)
 ```
 
 ## How it works
 
 - **Reloading.** A corrected file replaces its own weeks, without duplicates.
-- **New items.** An unknown code goes into `map.item` without a brand and appears in the report as "Unmapped", so the total still matches the file. `map.v_unmapped` lists what to fill in.
+- **New items.** An unknown code goes into `map.item` without a supplier and appears in the report as "Unmapped", so the total still matches the file. `map.v_unmapped` lists what to fill in. In the sample, 100 items first appear in week five.
 - **Errors.** An empty file, duplicates, bad numbers or a week that does not start on Monday stop the import. The data stays unchanged, the reason goes to `trk.import_log`, and the SQL Agent job is marked as failed.
 - **Overlapping runs.** A manual import and the job cannot run at the same time.
 
@@ -41,3 +41,9 @@ Copy `data/week_*.csv` to that folder first. The tests also need the files from 
 `sql/agent/create_job.sql` creates the weekly job: set the database and file path in it. `sql/agent/job_status.sql` shows the latest result.
 
 GitHub Actions runs the tests on SQL Server 2022, including a job run through SQL Agent.
+
+## Data
+
+[Iowa Liquor Sales, 2026](https://catalog.data.gov/dataset/iowa-liquor-sales-2026), State of Iowa, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+The figures are what stores order from the state wholesaler, not sales to shoppers. Changes: rows are summed by week, store and item, and detailed categories are grouped by the first three digits of their code. `python -m etl.prepare <source.zip>` rebuilds `data/`.

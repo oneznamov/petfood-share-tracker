@@ -21,7 +21,7 @@ def conn():
 def clean(conn):
     with conn.cursor() as cur:
         cur.execute("DELETE trk.sales; DELETE map.item; DELETE trk.import_log")
-        cur.execute("INSERT map.item (item_code, brand, category) "
+        cur.execute("INSERT map.item (item_code, supplier, category) "
                     "VALUES ('T1', N'A', N'Food'), ('T2', N'B', N'Food')")
 
 
@@ -36,15 +36,15 @@ def load(conn, name):
         cur.execute("EXEC trk.run_import @file_path=%s", (f"{FOLDER}/{name}",))
 
 
-def brand_shares(conn):
-    return {r[0]: float(r[1]) for r in fetch(conn, "SELECT brand, share FROM trk.v_brand_share")}
+def supplier_shares(conn):
+    return {r[0]: float(r[1]) for r in fetch(conn, "SELECT supplier, share FROM trk.v_supplier_share")}
 
 
 def test_share_and_corrected_file(conn):
     load(conn, "first.csv")
-    assert brand_shares(conn) == {"A": 0.6, "B": 0.4}
+    assert supplier_shares(conn) == {"A": 0.6, "B": 0.4}
     load(conn, "corrected.csv")
-    assert brand_shares(conn) == {"A": 0.5, "B": 0.5, "Unmapped": 1.0}
+    assert supplier_shares(conn) == {"A": 0.5, "B": 0.5, "Unmapped": 1.0}
     assert float(fetch(conn, "SELECT SUM(value) FROM trk.sales")[0][0]) == 125
 
 
@@ -53,8 +53,8 @@ def test_new_item_waits_for_mapping(conn):
     assert fetch(conn, "SELECT item_code FROM map.v_unmapped") == [("T3",)]
     assert fetch(conn, "SELECT status, row_count, new_items FROM trk.import_log") == [("done", 3, 1)]
     with conn.cursor() as cur:
-        cur.execute("UPDATE map.item SET brand=N'B', category=N'Food' WHERE item_code='T3'")
-    assert brand_shares(conn) == {"A": 0.4, "B": 0.6}
+        cur.execute("UPDATE map.item SET supplier=N'B', category=N'Food' WHERE item_code='T3'")
+    assert supplier_shares(conn) == {"A": 0.4, "B": 0.6}
 
 
 @pytest.mark.parametrize("name, message", [
@@ -65,7 +65,7 @@ def test_failed_import_changes_only_the_log(conn, name, message):
     load(conn, "first.csv")
     with pytest.raises(pymssql.Error):
         load(conn, name)
-    assert brand_shares(conn) == {"A": 0.6, "B": 0.4}
+    assert supplier_shares(conn) == {"A": 0.6, "B": 0.4}
     assert fetch(conn, "SELECT COUNT(*) FROM map.item") == [(2,)]
     status, text = fetch(conn, "SELECT TOP 1 status, message FROM trk.import_log ORDER BY import_id DESC")[0]
     assert status == "failed" and message in text
@@ -75,7 +75,7 @@ def test_agent_job_runs_the_import(conn):
     status_sql = (SQL_DIR / "agent" / "job_status.sql").read_text(encoding="utf-8")
     with conn.cursor() as cur:
         cur.execute((SQL_DIR / "agent" / "create_job.sql").read_text(encoding="utf-8"))
-        cur.execute("EXEC msdb.dbo.sp_start_job @job_name=N'Petfood share: weekly import'")
+        cur.execute("EXEC msdb.dbo.sp_start_job @job_name=N'Spirits share: weekly import'")
     for _ in range(30):
         rows = fetch(conn, status_sql)
         if rows:
