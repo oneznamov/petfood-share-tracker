@@ -2,11 +2,11 @@
 CREATE OR ALTER VIEW trk.v_brand_share AS
 WITH brand AS (
     SELECT s.week_start,
-           ISNULL(m.category, N'Не розподілено') AS category,
-           ISNULL(m.brand, N'Не розподілено') AS brand,
+           ISNULL(m.category, N'Unmapped') AS category,
+           ISNULL(m.brand, N'Unmapped') AS brand,
            SUM(s.value) AS value
     FROM trk.sales s JOIN map.item m ON m.item_code = s.item_code
-    GROUP BY s.week_start, ISNULL(m.category, N'Не розподілено'), ISNULL(m.brand, N'Не розподілено')
+    GROUP BY s.week_start, ISNULL(m.category, N'Unmapped'), ISNULL(m.brand, N'Unmapped')
 )
 SELECT *, CAST(value / NULLIF(SUM(value) OVER (PARTITION BY week_start, category), 0)
                AS decimal(9,4)) AS share

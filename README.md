@@ -1,43 +1,43 @@
-# Share Tracker: частка брендів у мережі зоомагазинів
+# Share tracker: brand share in a pet store chain
 
-Сектор: B2C, корм для тварин. Усі дані синтетичні, бренди вигадані.
+Sector: B2C, pet food. All data is synthetic and the brands are fictional.
 
-Мережа щотижня надсилає CSV з продажами. SQL Server сам завантажує файл, додає нові товари в мапінг і рахує частку брендів у категорії.
+The chain sends a sales CSV every week. SQL Server loads the file, adds new items to the mapping and calculates each brand's share of its category.
 
 ```
-CSV → BULK INSERT → stg.sales → перевірки → map.item → trk.sales → trk.v_brand_share
-                         (усе в процедурі trk.run_import, запускає SQL Agent)
+CSV → BULK INSERT → stg.sales → checks → map.item → trk.sales → trk.v_brand_share
+              (all inside trk.run_import, started by SQL Agent)
 ```
 
-## Як це працює
+## How it works
 
-- **Повторне завантаження.** Виправлений файл замінює свої тижні, дублів не буде.
-- **Нові товари.** Невідомий код потрапляє в `map.item` без бренду, а у звіті видно «Не розподілено». Тож загальна сума збігається з файлом. Список для заповнення: `map.v_unmapped`.
-- **Помилки.** Порожній файл, дублікати, неправильні числа або тиждень не з понеділка зупиняють імпорт. Дані не змінюються, причина записується в `trk.import_log`, а завдання SQL Agent отримує статус помилки.
-- **Одночасний запуск.** Ручний імпорт і завдання не можуть працювати разом.
+- **Reloading.** A corrected file replaces its own weeks, without duplicates.
+- **New items.** An unknown code goes into `map.item` without a brand and appears in the report as "Unmapped", so the total still matches the file. `map.v_unmapped` lists what to fill in.
+- **Errors.** An empty file, duplicates, bad numbers or a week that does not start on Monday stop the import. The data stays unchanged, the reason goes to `trk.import_log`, and the SQL Agent job is marked as failed.
+- **Overlapping runs.** A manual import and the job cannot run at the same time.
 
-## Чому зроблено саме так
+## Design decisions
 
-- **Уся логіка в одній процедурі.** Ручний запуск, SQL Agent і тести виконують той самий код.
-- **Новий товар не зупиняє імпорт.** Звіт потрібен у понеділок вранці, а мапінг можна заповнити пізніше: view одразу врахує його для всіх тижнів.
-- **Журнал пишеться поза транзакцією імпорту.** Після відкату причина збою залишається.
-- **Помилка передається далі через `THROW`.** Інакше SQL Agent показав би успішне виконання.
+- **All logic is in one procedure.** Manual runs, SQL Agent and the tests execute the same code.
+- **A new item does not stop the import.** The report is needed on Monday morning and the mapping can be filled in later: the view then applies it to every week.
+- **The log is written outside the import transaction.** The reason for a failure survives the rollback.
+- **Errors are passed on with `THROW`.** Otherwise SQL Agent would report success.
 
-Обліковому запису SQL Server потрібен дозвіл `ADMINISTER BULK OPERATIONS` і доступ до папки з файлами. Коди товарів і магазинів мають бути латиницею: `BULK INSERT` на Linux не підтримує `CODEPAGE`.
+The SQL Server login needs `ADMINISTER BULK OPERATIONS` and access to the file folder. Item and store codes must be in Latin characters: `BULK INSERT` on Linux does not support `CODEPAGE`.
 
-## Запуск
+## Running it
 
-Потрібні Python 3.9+ і SQL Server 2017 або новіший.
+Requires Python 3.9+ and SQL Server 2017 or later.
 
 ```bash
 pip install -r requirements.txt
-export MSSQL_PASSWORD='...'            # також MSSQL_HOST, MSSQL_PORT, MSSQL_USER, MSSQL_DB
-export IMPORT_DIR='/var/opt/import'    # папка з файлами, яку бачить сам SQL Server
+export MSSQL_PASSWORD='...'            # also MSSQL_HOST, MSSQL_PORT, MSSQL_USER, MSSQL_DB
+export IMPORT_DIR='/var/opt/import'    # file folder as SQL Server itself sees it
 python -m etl.run
 ```
 
-Перед запуском скопіюйте `data/week_*.csv` у цю папку. Для тестів туди ж потрібні файли з `tests/files/`. Тести очищують таблиці, тому запускайте `python -m pytest` на окремій базі.
+Copy `data/week_*.csv` to that folder first. The tests also need the files from `tests/files/` there. They clear the tables, so run `python -m pytest` on a separate database.
 
-Щотижневе завдання створює `sql/agent/create_job.sql`: вкажіть у ньому базу і шлях до файлу. Останній результат показує `sql/agent/job_status.sql`.
+`sql/agent/create_job.sql` creates the weekly job: set the database and file path in it. `sql/agent/job_status.sql` shows the latest result.
 
-У GitHub Actions тести працюють на SQL Server 2022, разом із запуском завдання через SQL Agent.
+GitHub Actions runs the tests on SQL Server 2022, including a job run through SQL Agent.

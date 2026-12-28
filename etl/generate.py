@@ -5,7 +5,7 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 WEEKS = ["2026-06-01", "2026-06-08", "2026-06-15"]
-BRANDS = {"Сухий корм": ["Мурчик", "Хвостик", "Лапа"], "Вологий корм": ["Мурчик", "Смаколик"]}
+BRANDS = {"Dry food": ["Purrly", "Waggy", "Pawsome"], "Wet food": ["Purrly", "Tidbit"]}
 
 
 def write(name, header, rows):

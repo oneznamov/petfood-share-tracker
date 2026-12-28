@@ -22,7 +22,7 @@ def clean(conn):
     with conn.cursor() as cur:
         cur.execute("DELETE trk.sales; DELETE map.item; DELETE trk.import_log")
         cur.execute("INSERT map.item (item_code, brand, category) "
-                    "VALUES ('T1', N'А', N'Корм'), ('T2', N'Б', N'Корм')")
+                    "VALUES ('T1', N'A', N'Food'), ('T2', N'B', N'Food')")
 
 
 def fetch(conn, sql):
@@ -42,9 +42,9 @@ def brand_shares(conn):
 
 def test_share_and_corrected_file(conn):
     load(conn, "first.csv")
-    assert brand_shares(conn) == {"А": 0.6, "Б": 0.4}
+    assert brand_shares(conn) == {"A": 0.6, "B": 0.4}
     load(conn, "corrected.csv")
-    assert brand_shares(conn) == {"А": 0.5, "Б": 0.5, "Не розподілено": 1.0}
+    assert brand_shares(conn) == {"A": 0.5, "B": 0.5, "Unmapped": 1.0}
     assert float(fetch(conn, "SELECT SUM(value) FROM trk.sales")[0][0]) == 125
 
 
@@ -53,8 +53,8 @@ def test_new_item_waits_for_mapping(conn):
     assert fetch(conn, "SELECT item_code FROM map.v_unmapped") == [("T3",)]
     assert fetch(conn, "SELECT status, row_count, new_items FROM trk.import_log") == [("done", 3, 1)]
     with conn.cursor() as cur:
-        cur.execute("UPDATE map.item SET brand=N'Б', category=N'Корм' WHERE item_code='T3'")
-    assert brand_shares(conn) == {"А": 0.4, "Б": 0.6}
+        cur.execute("UPDATE map.item SET brand=N'B', category=N'Food' WHERE item_code='T3'")
+    assert brand_shares(conn) == {"A": 0.4, "B": 0.6}
 
 
 @pytest.mark.parametrize("name, message", [
@@ -65,7 +65,7 @@ def test_failed_import_changes_only_the_log(conn, name, message):
     load(conn, "first.csv")
     with pytest.raises(pymssql.Error):
         load(conn, name)
-    assert brand_shares(conn) == {"А": 0.6, "Б": 0.4}
+    assert brand_shares(conn) == {"A": 0.6, "B": 0.4}
     assert fetch(conn, "SELECT COUNT(*) FROM map.item") == [(2,)]
     status, text = fetch(conn, "SELECT TOP 1 status, message FROM trk.import_log ORDER BY import_id DESC")[0]
     assert status == "failed" and message in text

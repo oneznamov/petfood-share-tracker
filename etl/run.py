@@ -24,9 +24,9 @@ def main():
         for week in WEEKS:
             cur.execute("EXEC trk.run_import @file_path=%s", (f"{folder}/week_{week}.csv",))
         for title, sql in (
-            ("Частка брендів, останній тиждень", "SELECT category, brand, share FROM trk.v_brand_share "
+            ("Brand share, latest week", "SELECT category, brand, share FROM trk.v_brand_share "
              "WHERE week_start = (SELECT MAX(week_start) FROM trk.sales) ORDER BY category, share DESC"),
-            ("Товари без мапінгу", "SELECT item_code, value FROM map.v_unmapped ORDER BY value DESC"),
+            ("Unmapped items", "SELECT item_code, value FROM map.v_unmapped ORDER BY value DESC"),
         ):
             print(title)
             cur.execute(sql)
