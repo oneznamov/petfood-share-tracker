@@ -1,6 +1,7 @@
 import os
 import time
 
+import pymssql
 import pytest
 
 from etl.db import SQL_DIR, connect, create_database, run_scripts
@@ -62,7 +63,7 @@ def test_new_item_waits_for_mapping(conn):
 ])
 def test_failed_import_changes_only_the_log(conn, name, message):
     load(conn, "first.csv")
-    with pytest.raises(Exception):
+    with pytest.raises(pymssql.Error):
         load(conn, name)
     assert brand_shares(conn) == {"А": 0.6, "Б": 0.4}
     assert fetch(conn, "SELECT COUNT(*) FROM map.item") == [(2,)]
