@@ -71,11 +71,23 @@ def test_failed_import_changes_only_the_log(conn, name, message):
     assert status == "failed" and message in text
 
 
+def when_ready(cur, sql):
+    """The Agent starts later than SQL Server and refuses commands until then."""
+    for attempt in range(60):
+        try:
+            return cur.execute(sql)
+        except pymssql.Error as error:
+            # 14258: the Agent is starting, 22022: it is not running yet
+            if attempt == 59 or not any(code in str(error) for code in ("14258", "22022")):
+                raise
+            time.sleep(0.5)
+
+
 def test_agent_job_runs_the_import(conn):
     status_sql = (SQL_DIR / "agent" / "job_status.sql").read_text(encoding="utf-8")
     with conn.cursor() as cur:
-        cur.execute((SQL_DIR / "agent" / "create_job.sql").read_text(encoding="utf-8"))
-        cur.execute("EXEC msdb.dbo.sp_start_job @job_name=N'Spirits share: weekly import'")
+        when_ready(cur, (SQL_DIR / "agent" / "create_job.sql").read_text(encoding="utf-8"))
+        when_ready(cur, "EXEC msdb.dbo.sp_start_job @job_name=N'Spirits share: weekly import'")
     for _ in range(30):
         rows = fetch(conn, status_sql)
         if rows:
